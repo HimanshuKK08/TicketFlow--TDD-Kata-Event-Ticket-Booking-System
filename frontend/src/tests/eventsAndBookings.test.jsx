@@ -43,7 +43,7 @@ describe('Events, Booking, Cancellation, and Admin Flows', () => {
     vi.restoreAllMocks();
   });
 
-  it('displays events and books tickets via POST /api/events/:id/book', async () => {
+  it('displays events, books tickets via POST /api/events/:id/book, and shows CelebrationModal', async () => {
     global.fetch = vi.fn().mockImplementation((url, options) => {
       if (url.includes('/events/evt-1/book') && options?.method === 'POST') {
         return Promise.resolve({
@@ -69,19 +69,21 @@ describe('Events, Booking, Cancellation, and Admin Flows', () => {
 
     renderApp(['/events']);
 
-    expect(await screen.findByText('Indie Music Night')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /book tickets/i }));
+    expect(
+      (await screen.findAllByText('Indie Music Night')).length
+    ).toBeGreaterThan(0);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /book tickets/i })[0]
+    );
 
     const ticketInput = screen.getByLabelText(/number of tickets/i);
     fireEvent.change(ticketInput, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
 
-    expect(
-      await screen.findByText(/booking confirmed \(2 tickets/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/you're in!/i)).toBeInTheDocument();
   });
 
-  it('displays booking snapshot history and cancels eligible booking via PATCH', async () => {
+  it('displays booking snapshot history, cancels via PATCH, and shows FarewellModal', async () => {
     let cancelled = false;
 
     global.fetch = vi.fn().mockImplementation((url, options) => {
@@ -131,8 +133,11 @@ describe('Events, Booking, Cancellation, and Admin Flows', () => {
     );
 
     expect(
-      await screen.findByText('Booking cancelled successfully')
+      await screen.findByText(/we'll miss you there/i)
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /^cancelled$/i }));
     await waitFor(() => {
       expect(screen.getByText('cancelled')).toBeInTheDocument();
     });
@@ -161,8 +166,10 @@ describe('Events, Booking, Cancellation, and Admin Flows', () => {
 
     renderApp(['/admin/events'], 'admin');
 
-    expect(await screen.findByText('Indie Music Night')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /add seats/i }));
+    expect(
+      (await screen.findAllByText('Indie Music Night')).length
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: /add seats/i })[0]);
 
     fireEvent.change(screen.getByLabelText(/additional seats/i), {
       target: { value: '50' },

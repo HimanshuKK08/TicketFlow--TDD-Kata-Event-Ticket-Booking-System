@@ -32,15 +32,15 @@ export function AddSeatsModal({ event, onClose, onAdded }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-indigo-brand/50 p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-sm bg-white border border-gray-200 rounded-lg p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-gray-900">
+      <div className="w-full max-w-sm bg-surface border border-indigo-brand/15 rounded-2xl p-6 shadow-xl">
+        <h2 className="text-lg font-bold font-display text-indigo-brand">
           Add Seats — {event.name}
         </h2>
-        <p className="mt-1 text-sm text-gray-600">
+        <p className="mt-1 text-sm text-indigo-brand/70 tabular-nums">
           Current capacity: {event.availableSeats} available /{' '}
           {event.totalSeats} total
         </p>
@@ -53,7 +53,7 @@ export function AddSeatsModal({ event, onClose, onAdded }) {
           <div>
             <label
               htmlFor="add-seats-input"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-sm font-medium text-indigo-brand mb-1"
             >
               Additional Seats
             </label>
@@ -65,7 +65,7 @@ export function AddSeatsModal({ event, onClose, onAdded }) {
               required
               value={seats}
               onChange={(e) => setSeats(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded text-sm"
+              className="w-full px-3 py-2 border border-indigo-brand/20 rounded-xl text-sm tabular-nums"
             />
           </div>
 
@@ -74,14 +74,14 @@ export function AddSeatsModal({ event, onClose, onAdded }) {
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded hover:bg-gray-200 disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-indigo-brand bg-base border border-indigo-brand/20 rounded-xl hover:bg-indigo-brand/5 disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded hover:bg-gray-800 disabled:opacity-50"
+              className="px-4 py-2 text-sm font-semibold text-white bg-indigo-brand rounded-xl hover:bg-indigo-brand/90 disabled:opacity-50"
             >
               {submitting ? 'Adding...' : 'Add Seats'}
             </button>

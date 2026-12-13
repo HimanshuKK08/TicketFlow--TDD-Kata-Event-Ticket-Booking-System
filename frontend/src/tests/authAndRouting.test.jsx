@@ -63,9 +63,11 @@ describe('Authentication & Route Protection', () => {
     });
 
     expect(
-      await screen.findByRole('heading', { name: /^events$/i })
+      await screen.findByRole('button', { name: /all categories/i })
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /^manage events$/i })
+    ).not.toBeInTheDocument();
   });
 
   it('denies access to /admin/events for regular users', () => {
