@@ -1,13 +1,19 @@
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { MongoMemoryReplSet } = require('mongodb-memory-server');
 
 let mongoServer;
 
 /**
- * Start an in-memory MongoDB instance and connect Mongoose to it.
+ * Start an in-memory MongoDB replica set (required for multi-document transactions)
+ * and connect Mongoose to it.
  */
 const connectTestDB = async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryReplSet.create({
+    replSet: {
+      count: 1,
+      storageEngine: 'wiredTiger',
+    },
+  });
   const uri = mongoServer.getUri();
   await mongoose.connect(uri);
 };
@@ -24,7 +30,7 @@ const clearTestDB = async () => {
 };
 
 /**
- * Drop the database, close Mongoose connection, and stop the in-memory server.
+ * Drop the database, close Mongoose connection, and stop the in-memory replica set.
  */
 const disconnectTestDB = async () => {
   if (mongoose.connection.readyState === 1) {
