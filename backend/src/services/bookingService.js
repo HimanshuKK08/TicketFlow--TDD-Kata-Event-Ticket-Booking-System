@@ -3,6 +3,17 @@ const Event = require('../models/Event');
 const Booking = require('../models/Booking');
 const AppError = require('../utils/AppError');
 
+const PROTECTED_BOOKING_FIELDS = [
+  'user',
+  'event',
+  'pricePerTicket',
+  'totalAmount',
+  'status',
+  'eventSnapshot',
+  'availableSeats',
+  'bookedAt',
+];
+
 const formatBookingResponse = (booking) => ({
   id: booking._id.toString(),
   user: booking.user.toString(),
@@ -24,22 +35,35 @@ const formatBookingResponse = (booking) => ({
   updatedAt: booking.updatedAt,
 });
 
-const PROTECTED_BOOKING_FIELDS = [
-  'user',
-  'event',
-  'pricePerTicket',
-  'totalAmount',
-  'status',
-  'eventSnapshot',
-  'availableSeats',
-  'bookedAt',
-];
-
 const parseTicketCount = (tickets) => {
   if (typeof tickets !== 'number' || !Number.isInteger(tickets) || tickets < 1) {
     throw new AppError(400, 'tickets must be a positive integer of at least 1');
   }
   return tickets;
+};
+
+/**
+ * Execute a callback inside a Mongoose transaction, ensuring reliable abort,
+ * transient write-conflict mapping, and session cleanup.
+ */
+const runInTransaction = async (work, conflictMessage) => {
+  const session = await mongoose.startSession();
+  try {
+    session.startTransaction();
+    const result = await work(session);
+    await session.commitTransaction();
+    return result;
+  } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+    if (error.code === 112 || error.hasErrorLabel?.('TransientTransactionError')) {
+      throw new AppError(409, conflictMessage);
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
 };
 
 /**
@@ -58,11 +82,8 @@ const bookTickets = async (eventId, userId, payload = {}) => {
   }
 
   const tickets = parseTicketCount(payload.tickets);
-  const session = await mongoose.startSession();
 
-  try {
-    session.startTransaction();
-
+  return runInTransaction(async (session) => {
     const now = new Date();
     const reservedEvent = await Event.findOneAndUpdate(
       {
@@ -119,19 +140,8 @@ const bookTickets = async (eventId, userId, payload = {}) => {
       { session }
     );
 
-    await session.commitTransaction();
     return { booking: formatBookingResponse(booking) };
-  } catch (error) {
-    if (session.inTransaction()) {
-      await session.abortTransaction();
-    }
-    if (error.code === 112 || error.hasErrorLabel?.('TransientTransactionError')) {
-      throw new AppError(409, 'Booking conflict due to concurrent request; please retry');
-    }
-    throw error;
-  } finally {
-    await session.endSession();
-  }
+  }, 'Booking conflict due to concurrent request; please retry');
 };
 
 /**
@@ -146,7 +156,83 @@ const getMyBookings = async (userId) => {
   return { bookings: bookings.map(formatBookingResponse) };
 };
 
+/**
+ * Cancel an authenticated user's confirmed booking inside a MongoDB transaction
+ * and atomically restore the original ticket count to Event.availableSeats.
+ */
+const cancelBooking = async (bookingId, userId) => {
+  if (!mongoose.Types.ObjectId.isValid(bookingId)) {
+    throw new AppError(400, 'Invalid booking ID');
+  }
+
+  return runInTransaction(async (session) => {
+    const booking = await Booking.findOneAndUpdate(
+      {
+        _id: bookingId,
+        user: userId,
+        status: 'confirmed',
+      },
+      {
+        $set: { status: 'cancelled' },
+      },
+      {
+        new: true,
+        session,
+      }
+    );
+
+    if (!booking) {
+      const existing = await Booking.findById(bookingId).session(session);
+      if (!existing || existing.user.toString() !== userId) {
+        throw new AppError(404, 'Booking not found');
+      }
+      throw new AppError(409, 'Booking is already cancelled');
+    }
+
+    const now = new Date();
+    const restoredEvent = await Event.findOneAndUpdate(
+      {
+        _id: booking.event,
+        startDateTime: { $gt: now },
+        $expr: {
+          $lte: [{ $add: ['$availableSeats', booking.tickets] }, '$totalSeats'],
+        },
+      },
+      {
+        $inc: { availableSeats: booking.tickets },
+      },
+      {
+        new: true,
+        session,
+      }
+    );
+
+    if (!restoredEvent) {
+      const existingEvent = await Event.findById(booking.event).session(session);
+      if (!existingEvent) {
+        throw new AppError(404, 'Referenced event no longer exists');
+      }
+      if (existingEvent.startDateTime.getTime() <= now.getTime()) {
+        throw new AppError(
+          409,
+          'Cannot cancel booking after the event has started'
+        );
+      }
+      throw new AppError(
+        409,
+        'Cannot restore seats beyond total event capacity'
+      );
+    }
+
+    return {
+      message: 'Booking cancelled successfully',
+      booking: formatBookingResponse(booking),
+    };
+  }, 'Booking cancellation conflict due to concurrent request');
+};
+
 module.exports = {
   bookTickets,
   getMyBookings,
+  cancelBooking,
 };
