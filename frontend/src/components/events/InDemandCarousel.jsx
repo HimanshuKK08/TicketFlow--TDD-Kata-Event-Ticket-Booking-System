@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '../../utils/formatters';
-import { formatCategoryLabel, formatPrice } from '../../utils/eventLogic';
+import {
+  formatCategoryLabel,
+  formatPrice,
+  getCategoryVisuals,
+  getSeatBarInfo,
+} from '../../utils/eventLogic';
 import {
   formatCountdown,
   getInDemandBadges,
@@ -58,7 +63,7 @@ export function InDemandCarousel({ events = [], onBook }) {
   return (
     <section
       aria-label="In demand events"
-      className="w-full bg-indigo-brand text-white pb-8 pt-4 overflow-hidden"
+      className="w-full bg-indigo-brand text-white pb-7 pt-3 overflow-hidden"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onFocus={() => setIsPaused(true)}
@@ -67,7 +72,7 @@ export function InDemandCarousel({ events = [], onBook }) {
       onTouchEnd={handleTouchEnd}
     >
       <div className="w-full px-4 lg:px-8 mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-white/75">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-white/80">
           In demand
         </h2>
 
@@ -77,7 +82,7 @@ export function InDemandCarousel({ events = [], onBook }) {
               type="button"
               onClick={goToPrev}
               aria-label="Previous featured event"
-              className="w-8 h-8 rounded-full border border-white/25 text-white hover:bg-white/10 flex items-center justify-center text-sm"
+              className="w-8 h-8 rounded-full border border-white/25 text-white hover:bg-white/15 active:scale-95 flex items-center justify-center text-sm transition-all"
             >
               ‹
             </button>
@@ -85,7 +90,7 @@ export function InDemandCarousel({ events = [], onBook }) {
               type="button"
               onClick={goToNext}
               aria-label="Next featured event"
-              className="w-8 h-8 rounded-full border border-white/25 text-white hover:bg-white/10 flex items-center justify-center text-sm"
+              className="w-8 h-8 rounded-full border border-white/25 text-white hover:bg-white/15 active:scale-95 flex items-center justify-center text-sm transition-all"
             >
               ›
             </button>
@@ -96,7 +101,7 @@ export function InDemandCarousel({ events = [], onBook }) {
       {/* Streaming-style peeking track */}
       <div className="w-full px-4 lg:px-8 overflow-hidden">
         <div
-          className="flex gap-4 lg:gap-6 transition-transform duration-500 ease-out"
+          className="flex gap-4 lg:gap-6 transition-transform duration-300 ease-out"
           style={{
             transform: `translateX(calc(-${activeIndex} * (${
               slides.length > 1 ? '86%' : '100%'
@@ -105,57 +110,65 @@ export function InDemandCarousel({ events = [], onBook }) {
         >
           {slides.map((event) => {
             const badges = getInDemandBadges(event);
-            const pctAvailable =
-              event.totalSeats > 0
-                ? Math.max(
-                    0,
-                    Math.min(100, (event.availableSeats / event.totalSeats) * 100)
-                  )
-                : 0;
+            const { gradientStyle, patternClass } = getCategoryVisuals(
+              event.category
+            );
+            const { bookedPct, label: seatLabel, isFillingFast } =
+              getSeatBarInfo(event);
 
             return (
               <div
                 key={event.id}
+                style={{ backgroundImage: gradientStyle }}
                 className={`${
                   slides.length > 1 ? 'w-[86%] shrink-0' : 'w-full shrink-0'
-                } relative rounded-2xl bg-white/10 border border-white/15 p-6 lg:p-10 min-h-[320px] md:min-h-[380px] flex flex-col md:flex-row items-stretch justify-between gap-6 overflow-hidden`}
+                } relative rounded-2xl border border-white/20 p-6 lg:px-10 lg:py-8 min-h-[280px] md:h-[340px] flex flex-col md:flex-row items-stretch justify-between gap-6 overflow-hidden shadow-xl`}
               >
+                <div
+                  aria-hidden="true"
+                  className={`absolute inset-0 pointer-events-none ${patternClass}`}
+                />
+
                 {/* Faint category icon in background */}
                 <CategoryIcon
                   category={event.category}
-                  className="w-56 h-56 text-white/10 absolute -right-6 -bottom-6 pointer-events-none"
+                  className="w-52 h-52 text-white/10 absolute -right-4 -bottom-4 pointer-events-none"
                 />
 
                 {/* Left Side */}
                 <div className="relative z-10 flex-1 flex flex-col justify-between gap-4 max-w-2xl">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-3">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-white/80">
+                    <div className="flex flex-wrap items-center gap-2 mb-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-white/90">
+                        <CategoryIcon
+                          category={event.category}
+                          className="w-3.5 h-3.5"
+                        />
                         {formatCategoryLabel(event.category)}
                       </span>
                       {badges.map((badge) => (
                         <span
                           key={badge}
-                          className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-brand text-white"
+                          className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-white text-rose-brand shadow-sm"
                         >
                           {badge}
                         </span>
                       ))}
                     </div>
 
-                    <h3 className="text-2xl md:text-4xl font-extrabold font-display leading-tight text-white">
+                    <h3 className="text-2xl md:text-4xl font-extrabold font-display leading-tight text-white drop-shadow-sm">
                       {event.name}
                     </h3>
 
                     {event.description && (
-                      <p className="mt-2 text-sm md:text-base text-white/80 line-clamp-2">
+                      <p className="mt-2 text-sm md:text-base text-white/85 line-clamp-2">
                         {event.description}
                       </p>
                     )}
                   </div>
 
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-white/90">
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/95">
                       <span>{formatDateTime(event.startDateTime)}</span>
                       <span>&middot;</span>
                       <span>{event.venue}</span>
@@ -168,7 +181,7 @@ export function InDemandCarousel({ events = [], onBook }) {
                     <button
                       type="button"
                       onClick={() => onBook(event)}
-                      className="px-6 py-2.5 rounded-xl bg-rose-brand text-white text-sm font-semibold hover:bg-rose-brand/90 transition-colors"
+                      className="px-6 py-2.5 rounded-xl bg-white text-indigo-brand text-sm font-bold hover:bg-base active:scale-[0.98] transition-all shadow-sm"
                     >
                       Book tickets
                     </button>
@@ -176,27 +189,27 @@ export function InDemandCarousel({ events = [], onBook }) {
                 </div>
 
                 {/* Right Side */}
-                <div className="relative z-10 md:w-64 flex flex-col justify-between md:items-end md:text-right gap-4">
+                <div className="relative z-10 md:w-60 flex flex-col justify-between md:items-end md:text-right gap-4">
                   <div>
-                    <p className="text-xs uppercase tracking-wider text-white/70">
+                    <p className="text-xs uppercase tracking-wider text-white/80">
                       Starts
                     </p>
-                    <p className="text-3xl md:text-4xl font-extrabold font-display text-white tabular-nums">
+                    <p className="text-3xl md:text-4xl font-extrabold font-display text-white tabular-nums drop-shadow-sm">
                       {formatCountdown(event.startDateTime)}
                     </p>
                   </div>
 
                   <div className="w-full md:w-56 space-y-1.5">
-                    <div className="flex justify-between text-xs text-white/85 tabular-nums">
-                      <span>Seats remaining</span>
-                      <span className="font-semibold">
-                        {event.availableSeats} / {event.totalSeats}
-                      </span>
+                    <div className="flex justify-between gap-2 text-xs text-white/95 tabular-nums">
+                      <span>{seatLabel}</span>
+                      {isFillingFast && (
+                        <span className="font-semibold">Filling fast</span>
+                      )}
                     </div>
-                    <div className="w-full h-2 rounded-full bg-white/20 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-white/25 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-rose-brand"
-                        style={{ width: `${pctAvailable}%` }}
+                        className="h-full rounded-full bg-white transition-all duration-300"
+                        style={{ width: `${bookedPct}%` }}
                       />
                     </div>
                   </div>

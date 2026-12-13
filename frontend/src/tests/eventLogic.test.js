@@ -82,29 +82,32 @@ describe('eventLogic (TDD)', () => {
   });
 
   describe('getSeatBarInfo', () => {
-    it('computes booked percentage (starts empty when unbooked) and "N seats left" label', () => {
-      expect(getSeatBarInfo({ totalSeats: 500, availableSeats: 500 })).toEqual({
-        bookedPct: 0,
-        label: '500 seats left',
-      });
-      expect(getSeatBarInfo({ totalSeats: 100, availableSeats: 40 })).toEqual({
-        bookedPct: 60,
-        label: '40 seats left',
-      });
+    it('returns exact unrounded bookedPct and "booked · left" label for 1000 total and 4 available', () => {
+      const info = getSeatBarInfo({ totalSeats: 1000, availableSeats: 4 });
+      expect(info.bookedPct).toBe(99.6);
+      expect(info.label).toBe('996 booked · 4 left');
+      expect(info.isFillingFast).toBe(true);
     });
 
-    it('returns "Filling fast" when 75% or more is booked', () => {
-      expect(getSeatBarInfo({ totalSeats: 100, availableSeats: 25 })).toEqual({
-        bookedPct: 75,
-        label: 'Filling fast',
-      });
+    it('computes bookedPct = 0 when unbooked and "0 booked · 500 left"', () => {
+      const info = getSeatBarInfo({ totalSeats: 500, availableSeats: 500 });
+      expect(info.bookedPct).toBe(0);
+      expect(info.label).toBe('0 booked · 500 left');
+      expect(info.isFillingFast).toBe(false);
+    });
+
+    it('marks isFillingFast=true when 75% or more is booked', () => {
+      const info = getSeatBarInfo({ totalSeats: 100, availableSeats: 25 });
+      expect(info.bookedPct).toBe(75);
+      expect(info.label).toBe('75 booked · 25 left');
+      expect(info.isFillingFast).toBe(true);
     });
 
     it('returns "Sold out" and 100% when availableSeats is 0', () => {
-      expect(getSeatBarInfo({ totalSeats: 100, availableSeats: 0 })).toEqual({
-        bookedPct: 100,
-        label: 'Sold out',
-      });
+      const info = getSeatBarInfo({ totalSeats: 1000, availableSeats: 0 });
+      expect(info.bookedPct).toBe(100);
+      expect(info.label).toBe('Sold out');
+      expect(info.isFillingFast).toBe(false);
     });
   });
 

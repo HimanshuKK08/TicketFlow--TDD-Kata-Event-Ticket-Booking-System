@@ -35,6 +35,53 @@
   }
 }
 
+/* Faint CSS patterns for category recognition (white tints only) */
+.pattern-rings {
+  background-image: radial-gradient(
+    circle at 85% 20%,
+    rgba(255, 255, 255, 0.14) 0,
+    rgba(255, 255, 255, 0.14) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+  background-size: 28px 28px;
+}
+
+.pattern-stripes {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.08) 0,
+    rgba(255, 255, 255, 0.08) 2px,
+    transparent 2px,
+    transparent 12px
+  );
+}
+
+.pattern-dots {
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.14) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 14px 14px;
+}
+
+.pattern-curtain {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 0,
+    rgba(255, 255, 255, 0.08) 8px,
+    transparent 8px,
+    transparent 20px
+  );
+}
+
+.pattern-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
 @keyframes draw-tick {
   from {
     stroke-dashoffset: 48;
@@ -55,6 +102,49 @@
   }
 }
 
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes total-pop {
+  0% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .animate-draw-tick {
   stroke-dasharray: 48;
   stroke-dashoffset: 0;
@@ -65,9 +155,29 @@
   animation: confetti-pop 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.animate-card-rise {
+  animation: card-rise 280ms ease-out both;
+}
+
+.animate-fade-in {
+  animation: fade-in 200ms ease-out both;
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-total-pop {
+  animation: total-pop 200ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-draw-tick,
-  .animate-confetti {
+  .animate-confetti,
+  .animate-card-rise,
+  .animate-fade-in,
+  .animate-slide-in-right,
+  .animate-total-pop {
     animation: none !important;
   }
 }

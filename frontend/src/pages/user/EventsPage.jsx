@@ -11,6 +11,7 @@ import { Alert } from '../../components/common/Alert';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { EmptyState } from '../../components/common/EmptyState';
 import { EventCard } from '../../components/events/EventCard';
+import { CategoryIcon } from '../../components/events/CategoryIcon';
 import { InDemandCarousel } from '../../components/events/InDemandCarousel';
 import { BookTicketsModal } from '../../components/events/BookTicketsModal';
 import { CelebrationModal } from '../../components/bookings/CelebrationModal';
@@ -104,7 +105,7 @@ export function EventsPage() {
     }
   }, [scrollTrigger]);
 
-  // Build category chips from unfiltered upcoming events + predefined list (never from filtered results)
+  // Build category chips from unfiltered upcoming events + predefined list
   const categoryOptions = useMemo(() => {
     const seen = new Map();
     for (const cat of EVENT_CATEGORIES) {
@@ -194,9 +195,17 @@ export function EventsPage() {
     fetchEventsList(statusFilter, combinedSearchFilters, isSearching);
   };
 
+  const resultsHeading = selectedCategory
+    ? `${formatCategoryLabel(selectedCategory)} events`
+    : isSearching
+      ? 'Matching events'
+      : `${
+          statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)
+        } events`;
+
   return (
-    <div>
-      {/* 1. In-demand Carousel (unaffected by filters/search/toggle) */}
+    <div className="min-h-full bg-[radial-gradient(ellipse_at_top_left,_rgba(33,28,78,0.06),_transparent_50%),radial-gradient(ellipse_at_top_right,_rgba(214,51,108,0.07),_transparent_50%)]">
+      {/* 1. In-demand Carousel */}
       <InDemandCarousel
         events={unfilteredUpcoming}
         onBook={(evt) => setSelectedEvent(evt)}
@@ -205,20 +214,20 @@ export function EventsPage() {
       <div
         ref={resultsRef}
         id="events-results"
-        className="w-full px-4 lg:px-8 py-6 space-y-5"
+        className="w-full px-4 lg:px-8 py-6 space-y-6"
       >
-        {/* 2. Compact Filter Bar */}
+        {/* 2. Tidy Filter Toolbar */}
         <section
           aria-label="Event filters"
-          className="bg-surface border border-indigo-brand/15 rounded-2xl p-4 space-y-3"
+          className="bg-surface border border-indigo-brand/15 rounded-2xl p-4 space-y-3 shadow-sm"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Category Chips */}
+            {/* Category Chips with Icons */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedCategory('')}
-                className={`px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border active:scale-95 transition-all ${
                   selectedCategory === ''
                     ? 'bg-rose-brand text-white border-rose-brand'
                     : 'bg-base text-indigo-brand border-indigo-brand/15 hover:bg-indigo-brand/5'
@@ -231,18 +240,19 @@ export function EventsPage() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border active:scale-95 transition-all ${
                     selectedCategory === cat
                       ? 'bg-rose-brand text-white border-rose-brand'
                       : 'bg-base text-indigo-brand border-indigo-brand/15 hover:bg-indigo-brand/5'
                   }`}
                 >
+                  <CategoryIcon category={cat} className="w-3.5 h-3.5" />
                   {formatCategoryLabel(cat)}
                 </button>
               ))}
             </div>
 
-            {/* Time Toggle + Filters Button */}
+            {/* Segmented Time Toggle + Filters Button */}
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-xl border border-indigo-brand/15 bg-base p-0.5">
                 {['upcoming', 'past', 'all'].map((status) => (
@@ -266,16 +276,20 @@ export function EventsPage() {
                 type="button"
                 aria-expanded={showFiltersPanel}
                 onClick={() => setShowFiltersPanel((prev) => !prev)}
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-xl border border-indigo-brand/20 bg-surface text-indigo-brand hover:bg-base"
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl border active:scale-95 transition-all ${
+                  showFiltersPanel
+                    ? 'bg-indigo-brand text-white border-indigo-brand'
+                    : 'bg-surface text-indigo-brand border-indigo-brand/20 hover:bg-base'
+                }`}
               >
                 Filters
               </button>
             </div>
           </div>
 
-          {/* Expandable Venue / Price / Date Range Panel */}
+          {/* Expandable Venue / Price / Date Range Panel (closed by default) */}
           {showFiltersPanel && (
-            <div className="pt-3 border-t border-indigo-brand/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="pt-3 border-t border-indigo-brand/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 animate-fade-in">
               <div>
                 <label
                   htmlFor="filter-venue"
@@ -415,6 +429,15 @@ export function EventsPage() {
 
         <Alert type="error" message={error} onClose={() => setError('')} />
 
+        {/* Result Count Heading */}
+        {!loading && (
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-xl md:text-2xl font-bold font-display text-indigo-brand tabular-nums">
+              {resultsHeading} &middot; {events.length}
+            </h2>
+          </div>
+        )}
+
         {/* 3. Event Grid */}
         {loading ? (
           <LoadingSpinner label="Loading events..." />
@@ -440,10 +463,11 @@ export function EventsPage() {
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {events.map((event) => (
+            {events.map((event, idx) => (
               <EventCard
                 key={event.id}
                 event={event}
+                index={idx}
                 onBook={(evt) => setSelectedEvent(evt)}
               />
             ))}
