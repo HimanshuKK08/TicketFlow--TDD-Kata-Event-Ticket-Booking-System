@@ -6,6 +6,15 @@ The project was developed incrementally, with the backend established and tested
 
 ---
 
+## Demo admin credentials
+
+Use the following credentials to sign in with the admin account:
+
+- **Email:** `jack.sparrow@captain.com`
+- **Password:** `jacksparrow`
+
+These credentials are intended for the demonstration environment. Change the password and avoid publishing real production credentials in a public repository.
+
 ## Contents
 
 - [Overview](#overview)
@@ -392,6 +401,17 @@ The project includes demo event seeding to make a fresh installation immediately
 The seeding process checks whether event records already exist before inserting demo events. It is intended to populate an empty database, not to reset or overwrite an existing database.
 
 This provides a useful first-run experience for reviewers while allowing normal event creation and management after initialization. Seed data is demonstration content; it should not be treated as production event inventory.
+
+## Demo admin credentials
+
+Use the following credentials to sign in with the admin account:
+
+- **Email:** `jack.sparrow@captain.com`
+- **Password:** `jacksparrow`
+
+These credentials are intended for the demonstration environment. Change the password and avoid publishing real production credentials in a public repository.
+
+---
 
 ---
 
