@@ -12,12 +12,14 @@ const {
   createTestUser,
   seedEvent,
 } = require('../helpers/eventTestHelpers');
+const { generateToken } = require('../../src/utils/jwt');
 
 const FIXED_NOW = new Date('2026-06-15T12:00:00.000Z').getTime();
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('GET /api/events (User View Events)', () => {
   let userToken;
+  let normalUserRecord;
 
   beforeAll(async () => {
     jest.useFakeTimers({
@@ -38,7 +40,9 @@ describe('GET /api/events (User View Events)', () => {
   });
 
   beforeEach(async () => {
+    jest.setSystemTime(FIXED_NOW);
     const normalUser = await createTestUser();
+    normalUserRecord = normalUser.user;
     userToken = normalUser.token;
   });
 
@@ -217,12 +221,16 @@ describe('GET /api/events (User View Events)', () => {
     expect(stored.isUpcoming).toBeUndefined();
     expect(stored.isPast).toBeUndefined();
 
-    // Advance clock past endDateTime (within 7-day retention)
+    // Advance clock past endDateTime (within 7-day retention) and issue a fresh token for the new clock time
     jest.setSystemTime(FIXED_NOW + 4 * DAY_MS);
+    const freshToken = generateToken({
+      sub: normalUserRecord._id.toString(),
+      role: normalUserRecord.role,
+    });
 
     const upcomingRes = await request(app)
       .get('/api/events?status=upcoming')
-      .set('Authorization', `Bearer ${userToken}`);
+      .set('Authorization', `Bearer ${freshToken}`);
     expect(upcomingRes.status).toBe(200);
     expect(upcomingRes.body.events.map((e) => e.eventCode)).not.toContain(
       'DERIVED-1'
@@ -230,7 +238,7 @@ describe('GET /api/events (User View Events)', () => {
 
     const pastRes = await request(app)
       .get('/api/events?status=past')
-      .set('Authorization', `Bearer ${userToken}`);
+      .set('Authorization', `Bearer ${freshToken}`);
     expect(pastRes.status).toBe(200);
     expect(pastRes.body.events.map((e) => e.eventCode)).toContain('DERIVED-1');
   });

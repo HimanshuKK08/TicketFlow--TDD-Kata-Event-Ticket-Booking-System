@@ -1,0 +1,17 @@
+const express = require('express');
+const authenticate = require('../middleware/auth');
+const authorize = require('../middleware/authorize');
+const eventController = require('../controllers/eventController');
+
+const router = express.Router();
+
+// User listing & search (register /search before /:id)
+router.get('/', authenticate, eventController.listEvents);
+router.get('/search', authenticate, eventController.searchEvents);
+
+// Admin management routes
+router.post('/', authenticate, authorize('admin'), eventController.createEvent);
+router.put('/:id', authenticate, authorize('admin'), eventController.updateEvent);
+router.delete('/:id', authenticate, authorize('admin'), eventController.deleteEvent);
+
+module.exports = router;
