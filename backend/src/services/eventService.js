@@ -1,10 +1,12 @@
 const mongoose = require('mongoose');
 const Event = require('../models/Event');
-const { EVENT_CATEGORIES } = require('../models/Event');
 const AppError = require('../utils/AppError');
+const { generateEventCode } = require('../utils/eventCodeGenerator');
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const ALLOWED_STATUSES = ['upcoming', 'past', 'all'];
+const MAX_CATEGORY_LENGTH = 100;
+const MAX_CODE_GENERATION_ATTEMPTS = 5;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -19,7 +21,12 @@ const requireNonEmptyString = (value, label) => {
 };
 
 const parseDate = (value, label) => {
-  if (value === undefined || value === null || value === '' || typeof value === 'boolean') {
+  if (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    typeof value === 'boolean'
+  ) {
     throw new AppError(400, `${label} must be a valid date`);
   }
   const date = new Date(value);
@@ -43,20 +50,46 @@ const parsePositiveInteger = (value, label) => {
   return value;
 };
 
-const validateCategory = (category) => {
-  if (typeof category !== 'string' || !EVENT_CATEGORIES.includes(category)) {
+/**
+ * Validate and normalize event category, resolving "Others" + customCategory if supplied.
+ */
+const resolveCategory = (category, customCategory) => {
+  const trimmed = requireNonEmptyString(category, 'category');
+
+  if (trimmed.toLowerCase() === 'others') {
+    const resolvedCustom = requireNonEmptyString(
+      customCategory,
+      'customCategory'
+    );
+    if (resolvedCustom.length > MAX_CATEGORY_LENGTH) {
+      throw new AppError(
+        400,
+        `category cannot exceed ${MAX_CATEGORY_LENGTH} characters`
+      );
+    }
+    return resolvedCustom;
+  }
+
+  if (trimmed.length > MAX_CATEGORY_LENGTH) {
     throw new AppError(
       400,
-      `category must be one of: ${EVENT_CATEGORIES.join(', ')}`
+      `category cannot exceed ${MAX_CATEGORY_LENGTH} characters`
     );
   }
-  return category;
+
+  return trimmed;
 };
 
 const validateObjectId = (id) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw new AppError(400, 'Invalid event ID');
   }
+};
+
+const isEventCodeDuplicateError = (error) => {
+  if (error?.code !== 11000) return false;
+  if (!error.keyPattern) return true;
+  return Boolean(error.keyPattern.eventCode);
 };
 
 const formatEventResponse = (event) => ({
@@ -78,13 +111,12 @@ const formatEventResponse = (event) => ({
 });
 
 /**
- * Create a new event (admin only).
+ * Create a new event (admin only) with a server-generated 6-char eventCode.
  */
 const createEvent = async (payload, adminId) => {
-  const eventCode = requireNonEmptyString(payload.eventCode, 'eventCode');
   const name = requireNonEmptyString(payload.name, 'name');
   const venue = requireNonEmptyString(payload.venue, 'venue');
-  const category = validateCategory(payload.category);
+  const category = resolveCategory(payload.category, payload.customCategory);
 
   if (payload.description !== undefined && typeof payload.description !== 'string') {
     throw new AppError(400, 'description must be a string');
@@ -104,38 +136,44 @@ const createEvent = async (payload, adminId) => {
   const ticketPrice = parseNonNegativeNumber(payload.ticketPrice, 'ticketPrice');
   const totalSeats = parsePositiveInteger(payload.totalSeats, 'totalSeats');
 
-  const existing = await Event.findOne({ eventCode });
-  if (existing) {
-    throw new AppError(409, 'Event code already exists');
-  }
+  const baseEventData = {
+    name,
+    description:
+      payload.description !== undefined ? payload.description.trim() : undefined,
+    venue,
+    category,
+    startDateTime,
+    endDateTime,
+    ticketPrice,
+    totalSeats,
+    availableSeats: totalSeats,
+    createdBy: adminId,
+    expiresAt: computeExpiresAt(endDateTime),
+  };
 
-  try {
-    const event = await Event.create({
-      eventCode,
-      name,
-      description: payload.description !== undefined ? payload.description.trim() : undefined,
-      venue,
-      category,
-      startDateTime,
-      endDateTime,
-      ticketPrice,
-      totalSeats,
-      availableSeats: totalSeats,
-      createdBy: adminId,
-      expiresAt: computeExpiresAt(endDateTime),
-    });
-
-    return { event: formatEventResponse(event) };
-  } catch (error) {
-    if (error.code === 11000) {
-      throw new AppError(409, 'Event code already exists');
+  for (let attempt = 0; attempt < MAX_CODE_GENERATION_ATTEMPTS; attempt += 1) {
+    try {
+      const event = await Event.create({
+        ...baseEventData,
+        eventCode: generateEventCode(),
+      });
+      return { event: formatEventResponse(event) };
+    } catch (error) {
+      if (isEventCodeDuplicateError(error)) {
+        continue;
+      }
+      throw error;
     }
-    throw error;
   }
+
+  throw new AppError(
+    500,
+    'Unable to generate a unique event code; please retry'
+  );
 };
 
 /**
- * Update an existing event (admin only), preserving booked-seat invariants.
+ * Update an existing event (admin only), preserving eventCode and booked-seat invariants.
  */
 const updateEvent = async (eventId, payload) => {
   validateObjectId(eventId);
@@ -146,17 +184,6 @@ const updateEvent = async (eventId, payload) => {
   }
 
   const updates = {};
-
-  if (payload.eventCode !== undefined) {
-    const newCode = requireNonEmptyString(payload.eventCode, 'eventCode');
-    if (newCode !== event.eventCode) {
-      const duplicate = await Event.findOne({ eventCode: newCode });
-      if (duplicate) {
-        throw new AppError(409, 'Event code already exists');
-      }
-      updates.eventCode = newCode;
-    }
-  }
 
   if (payload.name !== undefined) {
     updates.name = requireNonEmptyString(payload.name, 'name');
@@ -173,12 +200,15 @@ const updateEvent = async (eventId, payload) => {
     updates.venue = requireNonEmptyString(payload.venue, 'venue');
   }
 
-  if (payload.category !== undefined) {
-    updates.category = validateCategory(payload.category);
+  if (payload.category !== undefined || payload.customCategory !== undefined) {
+    updates.category = resolveCategory(payload.category, payload.customCategory);
   }
 
   if (payload.ticketPrice !== undefined) {
-    updates.ticketPrice = parseNonNegativeNumber(payload.ticketPrice, 'ticketPrice');
+    updates.ticketPrice = parseNonNegativeNumber(
+      payload.ticketPrice,
+      'ticketPrice'
+    );
   }
 
   const nextStart =
@@ -223,28 +253,24 @@ const updateEvent = async (eventId, payload) => {
     updates.availableSeats = newTotalSeats - bookedSeats;
   }
 
-  try {
-    const updated = await Event.findOneAndUpdate(
-      {
-        _id: eventId,
-        totalSeats: event.totalSeats,
-        availableSeats: event.availableSeats,
-      },
-      { $set: updates },
-      { new: true, runValidators: true }
+  const updated = await Event.findOneAndUpdate(
+    {
+      _id: eventId,
+      totalSeats: event.totalSeats,
+      availableSeats: event.availableSeats,
+    },
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
+
+  if (!updated) {
+    throw new AppError(
+      409,
+      'Event inventory changed concurrently; please retry'
     );
-
-    if (!updated) {
-      throw new AppError(409, 'Event inventory changed concurrently; please retry');
-    }
-
-    return { event: formatEventResponse(updated) };
-  } catch (error) {
-    if (error.code === 11000) {
-      throw new AppError(409, 'Event code already exists');
-    }
-    throw error;
   }
+
+  return { event: formatEventResponse(updated) };
 };
 
 /**
@@ -334,8 +360,11 @@ const searchEvents = async (query = {}) => {
     filter.venue = { $regex: escapeRegex(String(venue).trim()), $options: 'i' };
   }
 
-  if (category !== undefined && category !== '') {
-    filter.category = validateCategory(category);
+  if (category !== undefined && String(category).trim() !== '') {
+    filter.category = {
+      $regex: `^${escapeRegex(String(category).trim())}$`,
+      $options: 'i',
+    };
   }
 
   const dateRange = buildDateRangeFilter(startDate, endDate);

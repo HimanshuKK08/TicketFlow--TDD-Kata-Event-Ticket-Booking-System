@@ -72,7 +72,7 @@ describe('Event 7-Day Retention & Expiry Rules', () => {
 
     const stored = await mongoose.connection.db
       .collection('events')
-      .findOne({ eventCode: payload.eventCode });
+      .findOne({ _id: new mongoose.Types.ObjectId(res.body.event.id) });
 
     expect(stored).not.toBeNull();
     expect(new Date(stored.expiresAt).getTime()).toBe(

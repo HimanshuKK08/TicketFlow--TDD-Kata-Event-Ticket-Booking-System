@@ -46,8 +46,8 @@ export function AdminEventsPage() {
     setEditingEvent(null);
     setSuccessMessage(
       wasEdit
-        ? `Event "${savedEvent.name}" updated.`
-        : `Event "${savedEvent.name}" created.`
+        ? `Event "${savedEvent.name}" (${savedEvent.eventCode}) updated.`
+        : `Event "${savedEvent.name}" created with Event ID: ${savedEvent.eventCode}`
     );
     loadEvents();
   };

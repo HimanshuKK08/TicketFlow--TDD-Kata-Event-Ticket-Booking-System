@@ -172,7 +172,7 @@ describe('PUT /api/events/:id (Admin Update Event)', () => {
     expect(res.status).toBe(404);
   });
 
-  it('A36: returns 409 when changing eventCode to an already existing eventCode', async () => {
+  it('A36: retains original eventCode and ignores attempts to change eventCode', async () => {
     const otherEvent = await seedEvent({ eventCode: 'EXISTING-CODE' });
 
     const res = await request(app)
@@ -180,7 +180,8 @@ describe('PUT /api/events/:id (Admin Update Event)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ eventCode: otherEvent.eventCode });
 
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(200);
+    expect(res.body.event.eventCode).toBe(seededEvent.eventCode);
   });
 
   it('A37: returns 403 when a normal user attempts to update an event', async () => {

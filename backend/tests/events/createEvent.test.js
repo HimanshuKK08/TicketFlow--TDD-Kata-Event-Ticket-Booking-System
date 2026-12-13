@@ -51,7 +51,6 @@ describe('POST /api/events (Admin Create Event)', () => {
     expect(res.status).toBe(201);
     expect(res.body).toHaveProperty('event');
     expect(res.body.event).toMatchObject({
-      eventCode: payload.eventCode,
       name: payload.name,
       venue: payload.venue,
       category: payload.category,
@@ -59,6 +58,7 @@ describe('POST /api/events (Admin Create Event)', () => {
       totalSeats: payload.totalSeats,
       availableSeats: payload.totalSeats,
     });
+    expect(res.body.event.eventCode).toMatch(/^[A-Za-z0-9]{6}$/);
     expect(res.body.event.id || res.body.event._id).toBeDefined();
   });
 
@@ -73,15 +73,15 @@ describe('POST /api/events (Admin Create Event)', () => {
     expect(res.body).toHaveProperty('message');
   });
 
-  it('A03: returns 400 when eventCode is missing', async () => {
+  it('A03: auto-generates a 6-character alphanumeric eventCode when omitted', async () => {
     const { eventCode, ...payload } = buildEventPayload();
     const res = await request(app)
       .post('/api/events')
       .set('Authorization', `Bearer ${adminToken}`)
       .send(payload);
 
-    expect(res.status).toBe(400);
-    expect(res.body).toHaveProperty('message');
+    expect(res.status).toBe(201);
+    expect(res.body.event.eventCode).toMatch(/^[A-Za-z0-9]{6}$/);
   });
 
   it('A04: returns 400 when venue is missing', async () => {
@@ -196,11 +196,11 @@ describe('POST /api/events (Admin Create Event)', () => {
     expect(res.body).toHaveProperty('message');
   });
 
-  it('A14: returns 400 for invalid category', async () => {
+  it('A14: returns 400 for empty or whitespace-only category', async () => {
     const res = await request(app)
       .post('/api/events')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send(buildEventPayload({ category: 'webinar' }));
+      .send(buildEventPayload({ category: '   ' }));
 
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty('message');
@@ -232,22 +232,19 @@ describe('POST /api/events (Admin Create Event)', () => {
     expect(res.body).toHaveProperty('message');
   });
 
-  it('A17: returns 409 for duplicate eventCode', async () => {
-    const payload = buildEventPayload({ eventCode: 'DUP-2026' });
-
+  it('A17: generates unique eventCodes across multiple created events', async () => {
     const first = await request(app)
       .post('/api/events')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send(payload);
+      .send(buildEventPayload());
     expect(first.status).toBe(201);
 
     const second = await request(app)
       .post('/api/events')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send(buildEventPayload({ eventCode: 'DUP-2026' }));
-
-    expect(second.status).toBe(409);
-    expect(second.body).toHaveProperty('message');
+      .send(buildEventPayload());
+    expect(second.status).toBe(201);
+    expect(first.body.event.eventCode).not.toBe(second.body.event.eventCode);
   });
 
   it('A18: sets availableSeats equal to totalSeats on creation', async () => {
@@ -299,7 +296,7 @@ describe('POST /api/events (Admin Create Event)', () => {
 
     const stored = await mongoose.connection.db
       .collection('events')
-      .findOne({ eventCode: payload.eventCode });
+      .findOne({ _id: new mongoose.Types.ObjectId(res.body.event.id) });
 
     expect(stored).not.toBeNull();
     expect(stored.availableSeats).toBe(100);
@@ -318,7 +315,7 @@ describe('POST /api/events (Admin Create Event)', () => {
 
     const stored = await mongoose.connection.db
       .collection('events')
-      .findOne({ eventCode: payload.eventCode });
+      .findOne({ _id: new mongoose.Types.ObjectId(res.body.event.id) });
 
     expect(stored).not.toBeNull();
     const expectedExpiry =

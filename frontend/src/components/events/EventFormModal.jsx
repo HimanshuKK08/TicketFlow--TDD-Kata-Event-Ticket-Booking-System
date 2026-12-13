@@ -9,13 +9,17 @@ import { toDateTimeLocalValue } from '../../utils/formatters';
 
 export function EventFormModal({ event, onClose, onSaved }) {
   const isEditing = Boolean(event);
+  const isInitialCustomCategory =
+    Boolean(event?.category) && !EVENT_CATEGORIES.includes(event.category);
 
   const [form, setForm] = useState({
-    eventCode: event?.eventCode || '',
     name: event?.name || '',
     description: event?.description || '',
     venue: event?.venue || '',
-    category: event?.category || EVENT_CATEGORIES[0],
+    category: isInitialCustomCategory
+      ? 'Others'
+      : event?.category || EVENT_CATEGORIES[0],
+    customCategory: isInitialCustomCategory ? event.category : '',
     startDateTime: event ? toDateTimeLocalValue(event.startDateTime) : '',
     endDateTime: event ? toDateTimeLocalValue(event.endDateTime) : '',
     ticketPrice: event?.ticketPrice ?? '',
@@ -25,7 +29,12 @@ export function EventFormModal({ event, onClose, onSaved }) {
   const [error, setError] = useState('');
 
   const handleChange = (field, value) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      if (field === 'category' && value !== 'Others') {
+        return { ...prev, category: value, customCategory: '' };
+      }
+      return { ...prev, [field]: value };
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -34,6 +43,13 @@ export function EventFormModal({ event, onClose, onSaved }) {
 
     const ticketPrice = Number(form.ticketPrice);
     const totalSeats = Number(form.totalSeats);
+    const resolvedCategory =
+      form.category === 'Others' ? form.customCategory.trim() : form.category;
+
+    if (!resolvedCategory) {
+      setError('Please enter a custom category.');
+      return;
+    }
 
     if (!form.startDateTime || !form.endDateTime) {
       setError('Start and end date/time are required.');
@@ -51,11 +67,10 @@ export function EventFormModal({ event, onClose, onSaved }) {
     }
 
     const payload = {
-      eventCode: form.eventCode.trim(),
       name: form.name.trim(),
       description: form.description.trim(),
       venue: form.venue.trim(),
-      category: form.category,
+      category: resolvedCategory,
       startDateTime: new Date(form.startDateTime).toISOString(),
       endDateTime: new Date(form.endDateTime).toISOString(),
       ticketPrice,
@@ -82,55 +97,64 @@ export function EventFormModal({ event, onClose, onSaved }) {
       aria-modal="true"
     >
       <div className="w-full max-w-lg bg-white border border-gray-200 rounded-lg p-6 shadow-lg my-8">
-        <h2 className="text-lg font-semibold text-gray-900">
-          {isEditing ? `Edit Event (${event.eventCode})` : 'Create New Event'}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-gray-900">
+            {isEditing ? 'Edit Event' : 'Create New Event'}
+          </h2>
+          {isEditing && event?.eventCode && (
+            <span className="px-2.5 py-0.5 text-xs font-mono bg-gray-100 text-gray-700 border border-gray-200 rounded">
+              Event ID: {event.eventCode}
+            </span>
+          )}
+        </div>
 
         <div className="mt-3">
           <Alert type="error" message={error} onClose={() => setError('')} />
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label
+              htmlFor="event-category"
+              className="block text-xs font-medium text-gray-700 mb-1"
+            >
+              Category
+            </label>
+            <select
+              id="event-category"
+              value={form.category}
+              onChange={(e) => handleChange('category', e.target.value)}
+              className="w-full px-3 py-1.5 border border-gray-300 rounded text-sm bg-white"
+            >
+              {EVENT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+              <option value="Others">Others</option>
+            </select>
+          </div>
+
+          {form.category === 'Others' && (
             <div>
               <label
-                htmlFor="event-code"
+                htmlFor="custom-category"
                 className="block text-xs font-medium text-gray-700 mb-1"
               >
-                Event Code
+                Enter custom category
               </label>
               <input
-                id="event-code"
+                id="custom-category"
                 type="text"
                 required
-                value={form.eventCode}
-                onChange={(e) => handleChange('eventCode', e.target.value)}
-                placeholder="EVT-2026-01"
+                maxLength={100}
+                value={form.customCategory}
+                onChange={(e) => handleChange('customCategory', e.target.value)}
+                placeholder="e.g., Standup Comedy, Workshop"
                 className="w-full px-3 py-1.5 border border-gray-300 rounded text-sm"
               />
             </div>
-
-            <div>
-              <label
-                htmlFor="event-category"
-                className="block text-xs font-medium text-gray-700 mb-1"
-              >
-                Category
-              </label>
-              <select
-                id="event-category"
-                value={form.category}
-                onChange={(e) => handleChange('category', e.target.value)}
-                className="w-full px-3 py-1.5 border border-gray-300 rounded text-sm bg-white"
-              >
-                {EVENT_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          )}
 
           <div>
             <label

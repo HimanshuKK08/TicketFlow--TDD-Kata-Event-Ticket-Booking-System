@@ -27,10 +27,8 @@ const eventSchema = new mongoose.Schema(
     category: {
       type: String,
       required: [true, 'Category is required'],
-      enum: {
-        values: EVENT_CATEGORIES,
-        message: `Category must be one of: ${EVENT_CATEGORIES.join(', ')}`,
-      },
+      trim: true,
+      maxlength: [100, 'Category cannot exceed 100 characters'],
     },
     startDateTime: {
       type: Date,

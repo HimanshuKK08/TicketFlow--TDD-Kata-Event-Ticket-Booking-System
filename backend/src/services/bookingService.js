@@ -47,23 +47,32 @@ const parseTicketCount = (tickets) => {
  * transient write-conflict mapping, and session cleanup.
  */
 const runInTransaction = async (work, conflictMessage) => {
-  const session = await mongoose.startSession();
-  try {
-    session.startTransaction();
-    const result = await work(session);
-    await session.commitTransaction();
-    return result;
-  } catch (error) {
-    if (session.inTransaction()) {
-      await session.abortTransaction();
+  const maxAttempts = 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const session = await mongoose.startSession();
+    try {
+      session.startTransaction();
+      const result = await work(session);
+      await session.commitTransaction();
+      return result;
+    } catch (error) {
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
+      const isTransient =
+        error.code === 112 || error.hasErrorLabel?.('TransientTransactionError');
+      if (isTransient) {
+        if (attempt < maxAttempts - 1) {
+          continue;
+        }
+        throw new AppError(409, conflictMessage);
+      }
+      throw error;
+    } finally {
+      await session.endSession();
     }
-    if (error.code === 112 || error.hasErrorLabel?.('TransientTransactionError')) {
-      throw new AppError(409, conflictMessage);
-    }
-    throw error;
-  } finally {
-    await session.endSession();
   }
+  throw new AppError(409, conflictMessage);
 };
 
 /**
