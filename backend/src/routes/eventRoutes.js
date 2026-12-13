@@ -11,6 +11,7 @@ router.get('/search', authenticate, eventController.searchEvents);
 
 // Admin management routes
 router.post('/', authenticate, authorize('admin'), eventController.createEvent);
+router.post('/:id/add-seats', authenticate, authorize('admin'), eventController.addSeats);
 router.put('/:id', authenticate, authorize('admin'), eventController.updateEvent);
 router.delete('/:id', authenticate, authorize('admin'), eventController.deleteEvent);
 

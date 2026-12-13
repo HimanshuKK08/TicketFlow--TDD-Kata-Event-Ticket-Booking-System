@@ -364,10 +364,36 @@ const searchEvents = async (query = {}) => {
   return { events: events.map(formatEventResponse) };
 };
 
+/**
+ * Atomically add seats to an existing event (admin only).
+ */
+const addSeats = async (eventId, payload = {}) => {
+  validateObjectId(eventId);
+  const addedSeats = parsePositiveInteger(payload.seats, 'seats');
+
+  const updated = await Event.findByIdAndUpdate(
+    eventId,
+    {
+      $inc: {
+        totalSeats: addedSeats,
+        availableSeats: addedSeats,
+      },
+    },
+    { new: true, runValidators: true }
+  );
+
+  if (!updated) {
+    throw new AppError(404, 'Event not found');
+  }
+
+  return { event: formatEventResponse(updated) };
+};
+
 module.exports = {
   createEvent,
   updateEvent,
   deleteEvent,
   listEvents,
   searchEvents,
+  addSeats,
 };
