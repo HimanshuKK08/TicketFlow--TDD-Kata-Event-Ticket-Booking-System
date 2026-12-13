@@ -1,89 +1,91 @@
+import { formatDateTime } from '../../utils/formatters';
 import {
-  formatCurrency,
-  formatDateTime,
-  getEventStatus,
-} from '../../utils/formatters';
-
-const STATUS_BADGE = {
-  upcoming: 'bg-blue-50 text-blue-700 border-blue-200',
-  ongoing: 'bg-amber-50 text-amber-700 border-amber-200',
-  past: 'bg-gray-100 text-gray-600 border-gray-200',
-};
+  formatCategoryLabel,
+  formatPrice,
+  getBookButtonState,
+  isLowSeats,
+} from '../../utils/eventLogic';
+import { CategoryIcon } from './CategoryIcon';
 
 export function EventCard({ event, onBook }) {
-  const status = getEventStatus(event);
-  const isSoldOut = event.availableSeats <= 0;
-  const isBookable = status === 'upcoming' && !isSoldOut;
+  const { disabled, label } = getBookButtonState(event);
+  const lowSeats = isLowSeats(event);
+  const pctAvailable =
+    event.totalSeats > 0
+      ? Math.max(0, Math.min(100, (event.availableSeats / event.totalSeats) * 100))
+      : 0;
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-5 flex flex-col justify-between">
-      <div>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="text-xs font-mono text-gray-500">
-              {event.eventCode}
-            </span>
-            <h3 className="text-lg font-semibold text-gray-900">
-              {event.name}
-            </h3>
-          </div>
-          <span
-            className={`px-2 py-0.5 text-xs font-medium border rounded capitalize ${
-              STATUS_BADGE[status] || STATUS_BADGE.upcoming
-            }`}
-          >
-            {status}
+    <article className="bg-surface border border-indigo-brand/15 rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm">
+      {/* Indigo Card Top */}
+      <div className="bg-indigo-brand text-white p-5">
+        <div className="flex items-center justify-between gap-2 text-xs text-white/80">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <CategoryIcon category={event.category} className="w-4 h-4 text-rose-brand" />
+            {formatCategoryLabel(event.category)}
           </span>
+          {lowSeats && (
+            <span className="px-2 py-0.5 rounded-full bg-rose-brand text-white font-semibold tabular-nums">
+              Only {event.availableSeats} left
+            </span>
+          )}
+        </div>
+        <h3 className="mt-2 text-xl font-bold leading-snug font-display line-clamp-2">
+          {event.name}
+        </h3>
+      </div>
+
+      {/* Perforated Divider with Two Side Notches */}
+      <div className="relative flex items-center bg-surface">
+        <span
+          aria-hidden="true"
+          className="w-4 h-4 rounded-full bg-base border-r border-indigo-brand/15 -ml-2 shrink-0"
+        />
+        <div className="w-full border-t-2 border-dashed border-indigo-brand/15" />
+        <span
+          aria-hidden="true"
+          className="w-4 h-4 rounded-full bg-base border-l border-indigo-brand/15 -mr-2 shrink-0"
+        />
+      </div>
+
+      {/* Ticket Stub Body */}
+      <div className="p-5 pt-4 flex-1 flex flex-col justify-between gap-4">
+        <div className="space-y-2 text-sm text-indigo-brand/80">
+          <p className="font-medium text-indigo-brand">
+            {formatDateTime(event.startDateTime)}
+          </p>
+          <p className="truncate">{event.venue}</p>
         </div>
 
-        {event.description && (
-          <p className="mt-2 text-sm text-gray-600">{event.description}</p>
-        )}
+        <div className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-lg font-bold text-indigo-brand tabular-nums">
+              {formatPrice(event.ticketPrice)}
+            </span>
+            <span className="text-xs font-medium text-indigo-brand/70 tabular-nums">
+              {event.availableSeats} / {event.totalSeats} seats
+            </span>
+          </div>
 
-        <dl className="mt-4 space-y-1 text-sm text-gray-700">
-          <div className="flex justify-between">
-            <dt className="text-gray-500">Category</dt>
-            <dd className="capitalize font-medium">{event.category}</dd>
+          <div className="w-full h-1.5 bg-indigo-brand/10 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full ${
+                lowSeats ? 'bg-rose-brand' : 'bg-indigo-brand'
+              }`}
+              style={{ width: `${pctAvailable}%` }}
+            />
           </div>
-          <div className="flex justify-between">
-            <dt className="text-gray-500">Venue</dt>
-            <dd className="font-medium">{event.venue}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-gray-500">Starts</dt>
-            <dd>{formatDateTime(event.startDateTime)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-gray-500">Ends</dt>
-            <dd>{formatDateTime(event.endDateTime)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-gray-500">Ticket Price</dt>
-            <dd className="font-semibold">{formatCurrency(event.ticketPrice)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-gray-500">Seats Available</dt>
-            <dd className="font-medium">
-              {event.availableSeats} / {event.totalSeats}
-            </dd>
-          </div>
-        </dl>
-      </div>
 
-      <div className="mt-5">
-        <button
-          type="button"
-          onClick={() => onBook(event)}
-          disabled={!isBookable}
-          className="w-full py-2 px-4 text-sm font-medium rounded bg-gray-900 text-white hover:bg-gray-800 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed"
-        >
-          {isSoldOut
-            ? 'Sold Out'
-            : status !== 'upcoming'
-              ? 'Booking Closed'
-              : 'Book Tickets'}
-        </button>
+          <button
+            type="button"
+            onClick={() => onBook(event)}
+            disabled={disabled}
+            className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-rose-brand text-white hover:bg-rose-brand/90 disabled:bg-indigo-brand/10 disabled:text-indigo-brand/45 disabled:cursor-not-allowed transition-colors"
+          >
+            {label}
+          </button>
+        </div>
       </div>
-    </div>
+    </article>
   );
 }
