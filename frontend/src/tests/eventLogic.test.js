@@ -3,7 +3,10 @@ import {
   formatCategoryLabel,
   formatPrice,
   getBookButtonState,
+  getCalendarTileParts,
   getCancelEligibility,
+  getCategoryVisuals,
+  getSeatBarInfo,
   isLowSeats,
 } from '../utils/eventLogic';
 
@@ -75,6 +78,52 @@ describe('eventLogic (TDD)', () => {
       expect(isLowSeats({ totalSeats: 100, availableSeats: 11 })).toBe(false);
       expect(isLowSeats({ totalSeats: 100, availableSeats: 0 })).toBe(false);
       expect(isLowSeats({ totalSeats: 0, availableSeats: 0 })).toBe(false);
+    });
+  });
+
+  describe('getSeatBarInfo', () => {
+    it('computes booked percentage (starts empty when unbooked) and "N seats left" label', () => {
+      expect(getSeatBarInfo({ totalSeats: 500, availableSeats: 500 })).toEqual({
+        bookedPct: 0,
+        label: '500 seats left',
+      });
+      expect(getSeatBarInfo({ totalSeats: 100, availableSeats: 40 })).toEqual({
+        bookedPct: 60,
+        label: '40 seats left',
+      });
+    });
+
+    it('returns "Filling fast" when 75% or more is booked', () => {
+      expect(getSeatBarInfo({ totalSeats: 100, availableSeats: 25 })).toEqual({
+        bookedPct: 75,
+        label: 'Filling fast',
+      });
+    });
+
+    it('returns "Sold out" and 100% when availableSeats is 0', () => {
+      expect(getSeatBarInfo({ totalSeats: 100, availableSeats: 0 })).toEqual({
+        bookedPct: 100,
+        label: 'Sold out',
+      });
+    });
+  });
+
+  describe('getCategoryVisuals & getCalendarTileParts', () => {
+    it('returns distinct pattern classes for concert, sports, conference, theatre, and workshop', () => {
+      const patterns = new Set([
+        getCategoryVisuals('concert').patternClass,
+        getCategoryVisuals('sports').patternClass,
+        getCategoryVisuals('conference').patternClass,
+        getCategoryVisuals('theatre').patternClass,
+        getCategoryVisuals('WorkShop').patternClass,
+      ]);
+      expect(patterns.size).toBe(5);
+    });
+
+    it('extracts day number and short month for the calendar tile', () => {
+      const parts = getCalendarTileParts('2026-08-20T18:00:00.000Z');
+      expect(parts.day).toMatch(/^\d{1,2}$/);
+      expect(parts.month).toMatch(/^[A-Za-z]{3}$/);
     });
   });
 
